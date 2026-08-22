@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6f7f9" />
+  <meta name="color-scheme" content="light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Focus Board" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <title>Focus Board · Pomodoro + Kanban</title>
+  <style>
+    :root{
+      --bg:#f6f7f9;
+      --surface:rgba(255,255,255,.86);
+      --surface-strong:#fff;
+      --text:#16181d;
+      --muted:#747b87;
+      --line:#e6e8ed;
+      --accent:#3b65f3;
+      --accent-soft:#eaf0ff;
+      --success:#208667;
+      --success-soft:#e9f7f1;
+      --warning:#a96b16;
+      --warning-soft:#fff4df;
+      --shadow:0 14px 40px rgba(20,24,32,.08);
+      --radius-xl:28px;
+      --radius-lg:20px;
+      --radius-md:16px;
+    }
+
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    body{min-height:100vh;min-height:100dvh}
+    button,input{font:inherit}
+    button{touch-action:manipulation}
+
+    .app{
+      width:min(1440px,100%);
+      margin:0 auto;
+      padding:clamp(18px,3vw,38px);
+      padding-top:max(clamp(18px,3vw,38px),env(safe-area-inset-top));
+      padding-bottom:max(clamp(18px,3vw,38px),env(safe-area-inset-bottom));
+    }
+
+    .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:24px}
+    .brand h1{font-size:clamp(1.55rem,3vw,2.35rem);line-height:1.05;margin:0;letter-spacing:-.045em;font-weight:760}
+    .brand p{margin:8px 0 0;color:var(--muted);font-size:.96rem}
+    .date{color:var(--muted);font-size:.9rem;white-space:nowrap}
+
+    .focus-panel{
+      display:grid;
+      grid-template-columns:minmax(260px,420px) 1fr;
+      gap:18px;
+      align-items:stretch;
+      margin-bottom:22px;
+    }
+
+    .timer-card,.quick-add{
+      background:var(--surface);
+      border:1px solid rgba(230,232,237,.9);
+      border-radius:var(--radius-xl);
+      box-shadow:var(--shadow);
+      backdrop-filter:blur(14px);
+      -webkit-backdrop-filter:blur(14px);
+    }
+
+    .timer-card{padding:24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .timer-copy{min-width:0}
+    .eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+    .timer{font-variant-numeric:tabular-nums;font-size:clamp(3rem,7vw,5.15rem);line-height:.95;letter-spacing:-.06em;font-weight:760;margin:0}
+    .timer-state{font-size:.88rem;color:var(--muted);margin-top:10px}
+    .pomodoro-count{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:7px 10px;border-radius:999px;background:var(--accent-soft);color:#3155c7;font-size:.8rem;font-weight:780;font-variant-numeric:tabular-nums}
+    .pomodoro-count .count-number{font-size:.95rem;color:#2447bb}
+    .timer-actions{display:flex;flex-direction:column;gap:9px;min-width:142px}
+    .btn.small-label{font-size:.82rem}
+
+    .btn{border:0;border-radius:14px;padding:12px 15px;font-weight:700;cursor:pointer;transition:transform .15s ease,background .15s ease,opacity .15s ease;color:var(--text);background:#eef0f4}
+    .btn:active{transform:scale(.97)}
+    .btn.primary{background:var(--text);color:#fff}
+    .btn.secondary{background:#eef0f4}
+    .btn:disabled{opacity:.45;cursor:default}
+
+    .quick-add{padding:24px;display:flex;flex-direction:column;justify-content:center}
+    .quick-add h2{font-size:1.08rem;margin:0 0 12px;letter-spacing:-.02em}
+    .add-row{display:flex;gap:10px}
+    .task-input{width:100%;border:1px solid var(--line);background:var(--surface-strong);border-radius:15px;padding:14px 15px;outline:none;transition:border .15s ease,box-shadow .15s ease;color:var(--text)}
+    .task-input:focus{border-color:#b8c6ff;box-shadow:0 0 0 4px rgba(59,101,243,.1)}
+    .add-btn{white-space:nowrap;background:var(--accent);color:#fff;border:0;border-radius:15px;padding:0 18px;font-weight:760;cursor:pointer}
+    .hint{margin:10px 0 0;color:var(--muted);font-size:.8rem}
+
+    .board{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:16px;
+      align-items:start;
+    }
+
+    .column{
+      background:rgba(255,255,255,.58);
+      border:1px solid rgba(230,232,237,.95);
+      border-radius:var(--radius-lg);
+      min-height:390px;
+      overflow:hidden;
+      transition:border .15s ease,transform .15s ease,background .15s ease;
+    }
+    .column.is-over{border-color:#aebfff;background:rgba(239,243,255,.92);transform:translateY(-2px)}
+
+    .column-header{padding:17px 18px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+    .column-title{display:flex;align-items:center;gap:9px;font-size:.98rem;font-weight:750;letter-spacing:-.015em}
+    .dot{width:9px;height:9px;border-radius:50%;background:#a0a7b2}
+    [data-status="doing"] .dot{background:#d49b43}
+    [data-status="done"] .dot{background:#51a889}
+    .count{min-width:28px;height:28px;border-radius:999px;display:grid;place-items:center;background:#eef0f4;color:var(--muted);font-size:.78rem;font-weight:800}
+
+    .task-list{min-height:330px;padding:13px;display:flex;flex-direction:column;gap:10px}
+    .task{
+      position:relative;
+      background:var(--surface-strong);
+      border:1px solid var(--line);
+      border-radius:var(--radius-md);
+      padding:14px 42px 14px 14px;
+      box-shadow:0 6px 16px rgba(24,29,38,.045);
+      cursor:grab;
+      touch-action:none;
+      user-select:none;
+      -webkit-user-select:none;
+      transition:box-shadow .15s ease,transform .15s ease,opacity .15s ease;
+    }
+    .task:active{cursor:grabbing}
+    .task.drag-source{opacity:.28}
+    .task-title{font-size:.94rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+    .task-meta{font-size:.74rem;color:var(--muted);margin-top:8px}
+    .delete{position:absolute;top:9px;right:9px;width:31px;height:31px;border:0;border-radius:10px;background:transparent;color:#9ca2ab;font-size:1.12rem;line-height:1;cursor:pointer;display:grid;place-items:center}
+    .delete:hover{background:#f2f3f6;color:#555b66}
+
+    .drag-ghost{
+      position:fixed;
+      z-index:9999;
+      margin:0;
+      pointer-events:none;
+      width:min(310px,72vw);
+      opacity:.96;
+      transform:rotate(1.5deg) scale(1.02);
+      box-shadow:0 20px 45px rgba(22,27,35,.18);
+    }
+
+    .empty{padding:18px 10px;color:#a0a7b2;text-align:center;font-size:.82rem;border:1px dashed #dfe2e8;border-radius:13px;background:rgba(255,255,255,.45)}
+
+    .toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,14px);background:#17191e;color:#fff;padding:10px 14px;border-radius:12px;font-size:.82rem;opacity:0;pointer-events:none;transition:.2s ease;z-index:10000;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+
+    @media (max-width:880px){
+      .focus-panel{grid-template-columns:1fr}
+      .board{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-right:calc(clamp(18px,3vw,38px) * -1);padding-right:clamp(18px,3vw,38px)}
+      .column{flex:0 0 min(86vw,390px);scroll-snap-align:start;min-height:420px}
+      .task-list{min-height:360px}
+    }
+    @media (max-width:560px){
+      .app{padding-left:16px;padding-right:16px}
+      .topbar{align-items:flex-start}
+      .date{display:none}
+      .timer-card{padding:20px;align-items:stretch;flex-direction:column}
+      .timer-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+      .timer-actions .btn{width:100%}
+      .timer-actions .primary{grid-column:1 / -1}
+      .quick-add{padding:18px}
+      .add-row{flex-direction:column}
+      .add-btn{padding:13px 16px}
+      .board{margin-right:-16px;padding-right:16px}
+      .column{flex-basis:88vw}
+    }
+
+
+    .install-card{display:none;margin:0 0 18px;background:#17191e;color:#fff;border-radius:18px;padding:14px 14px 14px 16px;align-items:center;gap:12px;box-shadow:0 12px 30px rgba(22,24,29,.13)}
+    .install-card.show{display:flex}
+    .install-copy{flex:1;min-width:0}
+    .install-title{font-size:.9rem;font-weight:780;letter-spacing:-.01em}
+    .install-text{margin-top:3px;color:#c9cdd4;font-size:.78rem;line-height:1.35}
+    .install-close{width:34px;height:34px;border:0;border-radius:11px;background:rgba(255,255,255,.09);color:#fff;font-size:1.1rem}
+
+    .move-sheet{position:fixed;inset:0;z-index:12000;display:none;align-items:flex-end;background:rgba(12,14,18,.28);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+    .move-sheet.show{display:flex}
+    .move-panel{width:min(520px,100%);margin:0 auto;background:#fff;border-radius:24px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.22)}
+    .move-handle{width:42px;height:5px;border-radius:999px;background:#d9dce2;margin:0 auto 15px}
+    .move-title{font-weight:780;font-size:1rem;letter-spacing:-.02em;margin-bottom:12px}
+    .move-options{display:grid;grid-template-columns:1fr;gap:9px}
+    .move-option{border:1px solid var(--line);background:#fff;border-radius:15px;padding:14px 15px;text-align:left;font-weight:700;color:var(--text)}
+    .move-option.current{background:#f1f3f6;color:#8a9099}
+    .move-cancel{width:100%;margin-top:10px;border:0;border-radius:15px;padding:13px;background:#f1f2f5;font-weight:750;color:var(--text)}
+
+    @media (display-mode:standalone){
+      body{overscroll-behavior-y:none}
+      .brand p{display:none}
+      .topbar{margin-bottom:18px}
+    }
+
+    @media (max-width:560px){
+      .app{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom))}
+      .brand h1{font-size:1.7rem}
+      .focus-panel{gap:12px;margin-bottom:14px}
+      .timer-card{border-radius:22px}
+      .timer{font-size:4.35rem}
+      .quick-add{border-radius:22px}
+      .column{border-radius:20px;min-height:calc(100dvh - 420px)}
+      .task{padding:15px 44px 15px 15px;min-height:64px}
+      .task-title{font-size:1rem}
+      .delete{width:34px;height:34px}
+    }
+
+    @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+
+    .sync-card{
+      margin:0 0 18px;
+      background:var(--surface);
+      border:1px solid rgba(230,232,237,.95);
+      border-radius:20px;
+      box-shadow:0 10px 30px rgba(20,24,32,.055);
+      padding:14px 16px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+    }
+    .sync-copy{min-width:0;display:flex;align-items:center;gap:11px}
+    .sync-indicator{width:10px;height:10px;border-radius:50%;background:#a0a7b2;box-shadow:0 0 0 4px rgba(160,167,178,.12);flex:0 0 auto}
+    .sync-card[data-state="online"] .sync-indicator{background:#2f9c74;box-shadow:0 0 0 4px rgba(47,156,116,.12)}
+    .sync-card[data-state="syncing"] .sync-indicator{background:#d49b43;box-shadow:0 0 0 4px rgba(212,155,67,.12)}
+    .sync-card[data-state="error"] .sync-indicator{background:#d05c62;box-shadow:0 0 0 4px rgba(208,92,98,.12)}
+    .sync-title{font-size:.88rem;font-weight:780;letter-spacing:-.01em}
+    .sync-detail{font-size:.76rem;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw}
+    .login-form{display:flex;gap:8px;align-items:center;flex:1;justify-content:flex-end}
+    .auth-email{width:min(310px,38vw);border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;outline:none;color:var(--text)}
+    .auth-email:focus{border-color:#b8c6ff;box-shadow:0 0 0 3px rgba(59,101,243,.09)}
+    .auth-btn,.sync-btn,.logout-btn{border:0;border-radius:12px;padding:10px 12px;font-size:.8rem;font-weight:760;cursor:pointer;white-space:nowrap}
+    .auth-btn{background:var(--text);color:#fff}
+    .sync-btn{background:#eef0f4;color:var(--text)}
+    .logout-btn{background:transparent;color:var(--muted);border:1px solid var(--line)}
+    .account-controls{display:flex;align-items:center;gap:8px}
+    .user-email{font-size:.78rem;color:var(--muted);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .migration-card{margin:0 0 18px;background:#fff8e9;border:1px solid #f0d9aa;border-radius:18px;padding:15px 16px;display:none;align-items:center;justify-content:space-between;gap:14px}
+    .migration-card.show{display:flex}
+    .migration-title{font-size:.9rem;font-weight:780;color:#7a5317}
+    .migration-text{font-size:.78rem;color:#956d2f;margin-top:3px;line-height:1.4}
+    .migration-actions{display:flex;gap:8px;flex:0 0 auto}
+    .migration-actions button{border:0;border-radius:12px;padding:10px 12px;font-size:.8rem;font-weight:760;cursor:pointer}
+    .migration-upload{background:#8a5b14;color:#fff}
+    .migration-skip{background:#f4e6c9;color:#72511d}
+
+    @media (max-width:720px){
+      .sync-card{align-items:stretch;flex-direction:column;padding:14px}
+      .sync-detail{max-width:82vw}
+      .login-form{width:100%;justify-content:stretch}
+      .auth-email{width:100%;min-width:0;flex:1}
+      .account-controls{width:100%;flex-wrap:wrap}
+      .user-email{margin-right:auto;max-width:50vw}
+      .migration-card{align-items:stretch;flex-direction:column}
+      .migration-actions{width:100%}
+      .migration-actions button{flex:1}
+    }
+
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Focus Board</h1>
+        <p>25 minutos de enfoque. Una tarea a la vez.</p>
+      </div>
+      <div class="date" id="dateLabel"></div>
+    </header>
+
+    <aside class="install-card" id="installCard" aria-live="polite">
+      <div class="install-copy">
+        <div class="install-title">Instálala en tu iPhone</div>
+        <div class="install-text">En Safari toca Compartir ↑ y luego “Añadir a pantalla de inicio”.</div>
+      </div>
+      <button class="install-close" id="installClose" aria-label="Cerrar">×</button>
+    </aside>
+
+    <section class="sync-card" id="syncCard" data-state="local" aria-live="polite">
+      <div class="sync-copy">
+        <span class="sync-indicator" aria-hidden="true"></span>
+        <div>
+          <div class="sync-title" id="syncTitle">Preparando sincronización…</div>
+          <div class="sync-detail" id="syncDetail">Tus tareas locales siguen disponibles.</div>
+        </div>
+      </div>
+      <form class="login-form" id="loginForm">
+        <input class="auth-email" id="authEmail" type="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Correo electrónico" required />
+        <button class="auth-btn" id="loginBtn" type="submit">Enviar enlace</button>
+      </form>
+      <div class="account-controls" id="accountControls" hidden>
+        <span class="user-email" id="userEmail"></span>
+        <button class="sync-btn" id="syncNowBtn" type="button">Sincronizar</button>
+        <button class="logout-btn" id="logoutBtn" type="button">Salir</button>
+      </div>
+    </section>
+
+    <section class="migration-card" id="migrationCard" aria-live="polite">
+      <div>
+        <div class="migration-title">Encontré tareas guardadas en este dispositivo</div>
+        <div class="migration-text" id="migrationText">Puedes subirlas a tu cuenta para verlas también en tus otros dispositivos.</div>
+      </div>
+      <div class="migration-actions">
+        <button class="migration-upload" id="migrationUpload" type="button">Subir a la nube</button>
+        <button class="migration-skip" id="migrationSkip" type="button">Usar nube vacía</button>
+      </div>
+    </section>
+
+
+    <section class="focus-panel" aria-label="Pomodoro y nueva tarea">
+      <div class="timer-card">
+        <div class="timer-copy">
+          <div class="eyebrow">Pomodoro</div>
+          <div class="timer" id="timer" aria-live="polite">25:00</div>
+          <div class="timer-state" id="timerState">Listo para concentrarte</div>
+          <div class="pomodoro-count" aria-live="polite"><span>🍅 Pomodoros hoy</span><span class="count-number" id="pomodoroCount">0</span></div>
+        </div>
+        <div class="timer-actions">
+          <button class="btn primary" id="startPauseBtn">Iniciar</button>
+          <button class="btn secondary small-label" id="resetBtn">Reiniciar reloj</button>
+          <button class="btn secondary small-label" id="resetCountBtn">Reiniciar contador</button>
+        </div>
+      </div>
+
+      <form class="quick-add" id="taskForm">
+        <h2>Añadir tarea pendiente</h2>
+        <div class="add-row">
+          <input class="task-input" id="taskInput" maxlength="140" autocomplete="off" placeholder="Ej. Revisar hemograma y redactar informe" aria-label="Nueva tarea" />
+          <button class="add-btn" type="submit">Añadir</button>
+        </div>
+        <p class="hint">Mantén pulsada una tarea y deslízala con un dedo a otra columna.</p>
+      </form>
+    </section>
+
+    <section class="board" id="board" aria-label="Tablero Kanban">
+      <article class="column" data-status="todo">
+        <header class="column-header">
+          <div class="column-title"><span class="dot"></span>Pendientes</div>
+          <span class="count" data-count="todo">0</span>
+        </header>
+        <div class="task-list" data-list="todo"></div>
+      </article>
+
+      <article class="column" data-status="doing">
+        <header class="column-header">
+          <div class="column-title"><span class="dot"></span>En proceso</div>
+          <span class="count" data-count="doing">0</span>
+        </header>
+        <div class="task-list" data-list="doing"></div>
+      </article>
+
+      <article class="column" data-status="done">
+        <header class="column-header">
+          <div class="column-title"><span class="dot"></span>Finalizadas</div>
+          <span class="count" data-count="done">0</span>
+        </header>
+        <div class="task-list" data-list="done"></div>
+      </article>
+    </section>
+  </main>
+
+  <div class="move-sheet" id="moveSheet" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+    <div class="move-panel">
+      <div class="move-handle"></div>
+      <div class="move-title" id="moveTitle">Mover tarea</div>
+      <div class="move-options">
+        <button class="move-option" data-move-to="todo">Pendientes</button>
+        <button class="move-option" data-move-to="doing">En proceso</button>
+        <button class="move-option" data-move-to="done">Finalizadas</button>
+      </div>
+      <button class="move-cancel" id="moveCancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (() => {
+      const STORAGE_KEY = 'focus-board-tasks-v1';
+      const TIMER_KEY = 'focus-board-timer-v2';
+      const COUNTER_KEY = 'focus-board-pomodoro-counter-v1';
+      const POMODORO_SECONDS = 25 * 60;
+      const ALARM_DURATION_MS = 10_000;
+
+      // Supabase: la publishable key es pública por diseño. La protección real la hace RLS.
+      const SUPABASE_URL = 'https://rxaqilmlpmzgxdncyjiu.supabase.co';
+      const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_oiq0v_7La3TrpruskGLN0w_bDnY3Gv8';
+      const AUTH_REDIRECT_URL = 'https://giorincon.github.io/focus-board-pwa/';
+
+      const taskForm = document.getElementById('taskForm');
+      const taskInput = document.getElementById('taskInput');
+      const timerEl = document.getElementById('timer');
+      const timerState = document.getElementById('timerState');
+      const startPauseBtn = document.getElementById('startPauseBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const resetCountBtn = document.getElementById('resetCountBtn');
+      const pomodoroCountEl = document.getElementById('pomodoroCount');
+      const toast = document.getElementById('toast');
+      const columns = [...document.querySelectorAll('.column')];
+      const installCard = document.getElementById('installCard');
+      const installClose = document.getElementById('installClose');
+      const moveSheet = document.getElementById('moveSheet');
+      const moveCancel = document.getElementById('moveCancel');
+
+      const syncCard = document.getElementById('syncCard');
+      const syncTitle = document.getElementById('syncTitle');
+      const syncDetail = document.getElementById('syncDetail');
+      const loginForm = document.getElementById('loginForm');
+      const authEmail = document.getElementById('authEmail');
+      const loginBtn = document.getElementById('loginBtn');
+      const accountControls = document.getElementById('accountControls');
+      const userEmail = document.getElementById('userEmail');
+      const syncNowBtn = document.getElementById('syncNowBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const migrationCard = document.getElementById('migrationCard');
+      const migrationText = document.getElementById('migrationText');
+      const migrationUpload = document.getElementById('migrationUpload');
+      const migrationSkip = document.getElementById('migrationSkip');
+
+      let tasks = loadTasks();
+      let selectedTaskId = null;
+      let suppressTapUntil = 0;
+      let dragging = null;
+      let toastTimer = null;
+      let supabaseClient = null;
+      let session = null;
+      let cloudReady = false;
+      let cloudPoll = null;
+      let localTasksBeforeCloud = [];
+
+      const DB_STATUS = {todo:'pending', doing:'in_progress', done:'done'};
+      const APP_STATUS = {pending:'todo', in_progress:'doing', done:'done'};
+
+      function loadTasks(){
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          return Array.isArray(saved) ? saved.filter(t => t && t.id && t.title && ['todo','doing','done'].includes(t.status)) : [];
+        } catch { return []; }
+      }
+
+      function saveTasks(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+
+      function escapeHtml(str){
+        return str.replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+      }
+
+      function render(){
+        ['todo','doing','done'].forEach(status => {
+          const list = document.querySelector(`[data-list="${status}"]`);
+          const subset = tasks.filter(t => t.status === status).sort((a,b) => a.order - b.order);
+          list.innerHTML = subset.length ? subset.map(task => `
+            <div class="task" data-id="${task.id}" tabindex="0" role="button" aria-label="${escapeHtml(task.title)}. Arrastra para mover.">
+              <div class="task-title">${escapeHtml(task.title)}</div>
+              <div class="task-meta">${formatCreated(task.createdAt)}</div>
+              <button class="delete" type="button" data-delete="${task.id}" aria-label="Eliminar tarea">×</button>
+            </div>
+          `).join('') : `<div class="empty">Suelta aquí una tarea</div>`;
+          document.querySelector(`[data-count="${status}"]`).textContent = subset.length;
+        });
+        bindTaskInteractions();
+      }
+
+      function formatCreated(ts){
+        if (!ts) return 'Tarea';
+        const d = new Date(ts);
+        return d.toLocaleDateString('es-CO',{day:'2-digit',month:'short'});
+      }
+
+      function nextOrder(status){
+        const vals = tasks.filter(t => t.status === status).map(t => Number(t.order)||0);
+        return vals.length ? Math.max(...vals)+1 : 1;
+      }
+
+      function setSyncState(state, title, detail){
+        syncCard.dataset.state = state;
+        syncTitle.textContent = title;
+        syncDetail.textContent = detail;
+      }
+
+      function migrationFlagKey(){ return session ? `focus-board-cloud-migrated-v1:${session.user.id}` : ''; }
+      function isCloudReady(){ return Boolean(supabaseClient && session && cloudReady); }
+
+      function cloudTaskFromRow(row){
+        return {
+          id: row.id,
+          title: row.title,
+          status: APP_STATUS[row.status] || 'todo',
+          order: Number(row.position) || 0,
+          createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now()
+        };
+      }
+
+      function taskPayload(task){
+        return {
+          title: task.title,
+          status: DB_STATUS[task.status] || 'pending',
+          position: Number(task.order) || 0,
+          created_at: new Date(task.createdAt || Date.now()).toISOString()
+        };
+      }
+
+      async function fetchCloudTasks({silent=false, allowMigration=true} = {}){
+        if (!session || !supabaseClient) return;
+        if (!silent) setSyncState('syncing','Sincronizando…','Consultando tus tareas en la nube.');
+        const {data, error} = await supabaseClient
+          .from('tasks')
+          .select('id,title,status,position,created_at,updated_at')
+          .order('position',{ascending:true});
+
+        if (error){
+          setSyncState('error','No se pudo sincronizar', error.message || 'Revisa tu conexión a internet.');
+          if (!silent) showToast('No se pudo sincronizar con Supabase');
+          return;
+        }
+
+        const rows = Array.isArray(data) ? data : [];
+        const flag = migrationFlagKey();
+        const migrationDone = flag && localStorage.getItem(flag) === 'yes';
+
+        if (allowMigration && !migrationDone && rows.length === 0 && localTasksBeforeCloud.length > 0){
+          cloudReady = false;
+          migrationText.textContent = `Encontré ${localTasksBeforeCloud.length} tarea${localTasksBeforeCloud.length === 1 ? '' : 's'} guardada${localTasksBeforeCloud.length === 1 ? '' : 's'} en este dispositivo. Súbelas una sola vez para compartirlas.`;
+          migrationCard.classList.add('show');
+          setSyncState('syncing','Decide qué hacer con tus tareas locales','Todavía no he reemplazado nada.');
+          return;
+        }
+
+        migrationCard.classList.remove('show');
+        tasks = rows.map(cloudTaskFromRow);
+        saveTasks();
+        render();
+        cloudReady = true;
+        setSyncState('online','Sincronizado',`Cuenta: ${session.user.email || 'usuario'} · ${tasks.length} tarea${tasks.length === 1 ? '' : 's'}`);
+      }
+
+      async function migrateLocalTasks(){
+        if (!session || !supabaseClient) return;
+        migrationUpload.disabled = true;
+        migrationSkip.disabled = true;
+        setSyncState('syncing','Subiendo tareas…','Esto se hace una sola vez.');
+        const payload = localTasksBeforeCloud.map(t => taskPayload(t));
+        const {error} = await supabaseClient.from('tasks').insert(payload);
+        if (error){
+          migrationUpload.disabled = false;
+          migrationSkip.disabled = false;
+          setSyncState('error','No se pudieron subir las tareas',error.message || 'Intenta nuevamente.');
+          showToast('Error al subir tareas');
+          return;
+        }
+        localStorage.setItem(migrationFlagKey(),'yes');
+        migrationCard.classList.remove('show');
+        migrationUpload.disabled = false;
+        migrationSkip.disabled = false;
+        await fetchCloudTasks({allowMigration:false});
+        showToast('Tareas locales subidas a la nube');
+      }
+
+      async function skipLocalMigration(){
+        if (!session) return;
+        localStorage.setItem(migrationFlagKey(),'yes');
+        migrationCard.classList.remove('show');
+        tasks = [];
+        saveTasks();
+        render();
+        cloudReady = true;
+        setSyncState('online','Sincronizado',`Cuenta: ${session.user.email || 'usuario'} · nube vacía`);
+        showToast('Usando la nube como fuente principal');
+      }
+
+      migrationUpload.addEventListener('click', migrateLocalTasks);
+      migrationSkip.addEventListener('click', skipLocalMigration);
+
+      taskForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const title = taskInput.value.trim();
+        if (!title) { taskInput.focus(); return; }
+
+        if (isCloudReady()){
+          const order = nextOrder('todo');
+          const {data, error} = await supabaseClient.from('tasks').insert({
+            title,
+            status:'pending',
+            position:order
+          }).select('id,title,status,position,created_at').single();
+          if (error){ showToast('No se pudo guardar en la nube'); setSyncState('error','Error al guardar',error.message); return; }
+          tasks.push(cloudTaskFromRow(data));
+          taskInput.value = '';
+          saveTasks(); render(); showToast('Tarea añadida y sincronizada');
+          setSyncState('online','Sincronizado',`Cuenta: ${session.user.email || 'usuario'} · ${tasks.length} tarea${tasks.length === 1 ? '' : 's'}`);
+          return;
+        }
+
+        tasks.push({id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random()), title, status:'todo', order:nextOrder('todo'), createdAt:Date.now()});
+        taskInput.value = '';
+        saveTasks(); render(); showToast('Tarea añadida en este dispositivo');
+      });
+
+      document.addEventListener('click', async e => {
+        const btn = e.target.closest('[data-delete]');
+        if (btn) {
+          e.stopPropagation();
+          const id = btn.dataset.delete;
+          if (isCloudReady()){
+            const {error} = await supabaseClient.from('tasks').delete().eq('id',id);
+            if (error){ showToast('No se pudo eliminar'); return; }
+          }
+          tasks = tasks.filter(t => t.id !== id);
+          saveTasks(); render(); showToast('Tarea eliminada');
+          return;
+        }
+        const card = e.target.closest('.task');
+        if (card && Date.now() > suppressTapUntil) openMoveSheet(card.dataset.id);
+      });
+
+      function openMoveSheet(id){
+        const task = tasks.find(t => t.id === id);
+        if (!task) return;
+        selectedTaskId = id;
+        document.getElementById('moveTitle').textContent = task.title;
+        moveSheet.querySelectorAll('[data-move-to]').forEach(btn => btn.classList.toggle('current', btn.dataset.moveTo === task.status));
+        moveSheet.classList.add('show');
+      }
+
+      function closeMoveSheet(){ selectedTaskId = null; moveSheet.classList.remove('show'); }
+      moveCancel.addEventListener('click', closeMoveSheet);
+      moveSheet.addEventListener('click', e => { if (e.target === moveSheet) closeMoveSheet(); });
+      moveSheet.querySelectorAll('[data-move-to]').forEach(btn => btn.addEventListener('click', async () => {
+        const task = tasks.find(t => t.id === selectedTaskId);
+        if (!task) return closeMoveSheet();
+        const status = btn.dataset.moveTo;
+        if (status !== task.status){
+          const order = nextOrder(status);
+          if (isCloudReady()){
+            const {error} = await supabaseClient.from('tasks').update({status:DB_STATUS[status],position:order,updated_at:new Date().toISOString()}).eq('id',task.id);
+            if (error){ showToast('No se pudo mover la tarea'); return; }
+          }
+          task.status = status; task.order = order; saveTasks(); render();
+          const label = status === 'todo' ? 'Pendientes' : status === 'doing' ? 'En proceso' : 'Finalizadas';
+          showToast(`Movida a ${label}`);
+        }
+        closeMoveSheet();
+      }));
+
+      function bindTaskInteractions(){
+        document.querySelectorAll('.task').forEach(el => el.addEventListener('pointerdown', onPointerDown));
+      }
+
+      function onPointerDown(e){
+        if (e.target.closest('.delete')) return;
+        if (e.button !== undefined && e.button !== 0) return;
+        const source = e.currentTarget;
+        const task = tasks.find(t => t.id === source.dataset.id);
+        if (!task) return;
+
+        const rect = source.getBoundingClientRect();
+        const ghost = source.cloneNode(true);
+        ghost.classList.add('drag-ghost');
+        ghost.classList.remove('drag-source');
+        ghost.style.width = `${rect.width}px`;
+        ghost.querySelector('.delete')?.remove();
+        document.body.appendChild(ghost);
+
+        dragging = {pointerId:e.pointerId,source,ghost,task,offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top,currentStatus:task.status,startX:e.clientX,startY:e.clientY,moved:false};
+        source.classList.add('drag-source');
+        source.setPointerCapture?.(e.pointerId);
+        moveGhost(e.clientX,e.clientY);
+        source.addEventListener('pointermove', onPointerMove);
+        source.addEventListener('pointerup', onPointerUp, {once:true});
+        source.addEventListener('pointercancel', onPointerUp, {once:true});
+      }
+
+      function onPointerMove(e){
+        if (!dragging || e.pointerId !== dragging.pointerId) return;
+        e.preventDefault();
+        if (Math.hypot(e.clientX-dragging.startX,e.clientY-dragging.startY) > 5) dragging.moved = true;
+        moveGhost(e.clientX,e.clientY);
+        updateDropTarget(e.clientX,e.clientY);
+        autoScrollBoard(e.clientX);
+      }
+
+      function moveGhost(x,y){
+        if (!dragging) return;
+        dragging.ghost.style.left = `${x-dragging.offsetX}px`;
+        dragging.ghost.style.top = `${y-dragging.offsetY}px`;
+      }
+
+      function updateDropTarget(x,y){
+        columns.forEach(c => c.classList.remove('is-over'));
+        const el = document.elementFromPoint(x,y);
+        const col = el?.closest('.column');
+        if (col){ col.classList.add('is-over'); dragging.currentStatus = col.dataset.status; }
+      }
+
+      function autoScrollBoard(x){
+        const board = document.getElementById('board');
+        if (window.innerWidth > 880) return;
+        const rect = board.getBoundingClientRect();
+        const edge = 54;
+        if (x > rect.right-edge) board.scrollLeft += 12;
+        else if (x < rect.left+edge) board.scrollLeft -= 12;
+      }
+
+      async function onPointerUp(e){
+        if (!dragging || e.pointerId !== dragging.pointerId) return;
+        const drag = dragging;
+        const {source,ghost,task,currentStatus} = drag;
+        dragging = null;
+        source.removeEventListener('pointermove', onPointerMove);
+        try { source.releasePointerCapture?.(e.pointerId); } catch {}
+        source.classList.remove('drag-source');
+        ghost.remove();
+        columns.forEach(c => c.classList.remove('is-over'));
+
+        if (drag.moved) suppressTapUntil = Date.now() + 450;
+        if (drag.moved && currentStatus && currentStatus !== task.status){
+          const order = nextOrder(currentStatus);
+          if (isCloudReady()){
+            const {error} = await supabaseClient.from('tasks').update({status:DB_STATUS[currentStatus],position:order,updated_at:new Date().toISOString()}).eq('id',task.id);
+            if (error){ showToast('No se pudo mover la tarea'); render(); return; }
+          }
+          task.status = currentStatus;
+          task.order = order;
+          saveTasks(); render();
+          const label = currentStatus === 'todo' ? 'Pendientes' : currentStatus === 'doing' ? 'En proceso' : 'Finalizadas';
+          showToast(`Movida a ${label}`);
+        }
+      }
+
+      // Audio: se desbloquea con el primer toque en “Iniciar”, requisito habitual en iOS/Safari.
+      let audioCtx = null;
+      let alarmInterval = null;
+      let alarmStopTimeout = null;
+
+      function unlockAudio(){
+        try {
+          audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch {}
+      }
+
+      function alarmPulse(){
+        try {
+          unlockAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          [0, .22].forEach((delay, i) => {
+            const oscillator = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.value = i === 0 ? 880 : 660;
+            gain.gain.setValueAtTime(0.0001, now + delay);
+            gain.gain.exponentialRampToValueAtTime(0.22, now + delay + .025);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + .28);
+            oscillator.connect(gain).connect(audioCtx.destination);
+            oscillator.start(now + delay);
+            oscillator.stop(now + delay + .3);
+          });
+        } catch {}
+      }
+
+      function stopAlarm(){
+        clearInterval(alarmInterval); clearTimeout(alarmStopTimeout);
+        alarmInterval = null; alarmStopTimeout = null;
+      }
+
+      function playCompletionAlarm(){
+        stopAlarm(); alarmPulse(); alarmInterval = setInterval(alarmPulse, 900); alarmStopTimeout = setTimeout(stopAlarm, ALARM_DURATION_MS);
+        if ('vibrate' in navigator) { try { navigator.vibrate([250,120,250,120,250]); } catch {} }
+      }
+
+      function localDateKey(date = new Date()){
+        const y = date.getFullYear();
+        const m = String(date.getMonth()+1).padStart(2,'0');
+        const d = String(date.getDate()).padStart(2,'0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function loadCounter(){
+        const today = localDateKey();
+        try {
+          const saved = JSON.parse(localStorage.getItem(COUNTER_KEY));
+          if (saved && saved.date === today && Number.isFinite(saved.completed)) return {date:today, completed:Math.max(0,Math.floor(saved.completed))};
+        } catch {}
+        const fresh = {date:today, completed:0};
+        localStorage.setItem(COUNTER_KEY, JSON.stringify(fresh));
+        return fresh;
+      }
+
+      let counterData = loadCounter();
+
+      function saveCounter(){ localStorage.setItem(COUNTER_KEY, JSON.stringify(counterData)); }
+      function updateCounterUI(){ pomodoroCountEl.textContent = String(counterData.completed); }
+
+      function ensureCurrentDay(){
+        const today = localDateKey();
+        if (counterData.date !== today) {
+          counterData = {date:today, completed:0};
+          saveCounter(); updateCounterUI();
+          if (isCloudReady()) syncCounterFromCloud();
+        }
+      }
+
+      async function syncCounterFromCloud(){
+        if (!session || !supabaseClient) return;
+        const today = localDateKey();
+        const {data, error} = await supabaseClient.from('pomodoro_daily')
+          .select('completed_count')
+          .eq('user_id',session.user.id)
+          .eq('local_date',today)
+          .maybeSingle();
+        if (error){ console.warn('Counter sync:',error.message); return; }
+
+        if (data){
+          counterData = {date:today, completed:Math.max(0,Number(data.completed_count)||0)};
+          saveCounter(); updateCounterUI();
+          return;
+        }
+
+        // Primera vez: conserva el contador que ya existía en este dispositivo.
+        const initial = counterData.date === today ? counterData.completed : 0;
+        if (initial > 0){
+          const {error:upsertError} = await supabaseClient.from('pomodoro_daily').upsert({
+            user_id:session.user.id,
+            local_date:today,
+            completed_count:initial,
+            updated_at:new Date().toISOString()
+          },{onConflict:'user_id,local_date'});
+          if (upsertError) console.warn('Counter initial upload:',upsertError.message);
+        }
+      }
+
+      function registerCompletedPomodoro(){
+        ensureCurrentDay();
+        const beforeLocal = counterData.completed;
+        counterData.completed += 1;
+        saveCounter(); updateCounterUI();
+
+        if (isCloudReady()){
+          (async () => {
+            const today = localDateKey();
+            const {data} = await supabaseClient.from('pomodoro_daily')
+              .select('completed_count')
+              .eq('user_id',session.user.id)
+              .eq('local_date',today)
+              .maybeSingle();
+            const base = data ? Math.max(0,Number(data.completed_count)||0) : beforeLocal;
+            const next = base + 1;
+            const {error} = await supabaseClient.from('pomodoro_daily').upsert({
+              user_id:session.user.id,
+              local_date:today,
+              completed_count:next,
+              updated_at:new Date().toISOString()
+            },{onConflict:'user_id,local_date'});
+            if (!error){ counterData = {date:today,completed:next}; saveCounter(); updateCounterUI(); }
+          })();
+        }
+      }
+
+      function resetDailyCounter(){
+        counterData = {date:localDateKey(), completed:0};
+        saveCounter(); updateCounterUI(); showToast('Contador de hoy reiniciado');
+        if (isCloudReady()){
+          supabaseClient.from('pomodoro_daily').upsert({
+            user_id:session.user.id,
+            local_date:counterData.date,
+            completed_count:0,
+            updated_at:new Date().toISOString()
+          },{onConflict:'user_id,local_date'}).then(({error}) => { if (error) showToast('No se pudo sincronizar el contador'); });
+        }
+      }
+
+      let completionPendingOnLoad = false;
+      let timerData = loadTimer();
+      let interval = null;
+
+      function loadTimer(){
+        try {
+          const raw = localStorage.getItem(TIMER_KEY) || localStorage.getItem('focus-board-timer-v1');
+          const saved = JSON.parse(raw);
+          if (saved && typeof saved.remaining === 'number') {
+            if (saved.running && saved.endsAt) {
+              const rem = Math.max(0, Math.ceil((saved.endsAt-Date.now())/1000));
+              if (rem === 0 && !saved.completionCounted) completionPendingOnLoad = true;
+              return {remaining:rem,running:rem>0,endsAt:rem>0?saved.endsAt:null,completionCounted:rem===0?Boolean(saved.completionCounted):false};
+            }
+            return {remaining:Math.min(POMODORO_SECONDS,Math.max(0,saved.remaining)),running:false,endsAt:null,completionCounted:Boolean(saved.completionCounted)};
+          }
+        } catch {}
+        return {remaining:POMODORO_SECONDS,running:false,endsAt:null,completionCounted:false};
+      }
+
+      function saveTimer(){ localStorage.setItem(TIMER_KEY, JSON.stringify(timerData)); }
+
+      function updateTimerUI(){
+        ensureCurrentDay();
+        const m = Math.floor(timerData.remaining/60).toString().padStart(2,'0');
+        const s = (timerData.remaining%60).toString().padStart(2,'0');
+        timerEl.textContent = `${m}:${s}`;
+        document.title = `${m}:${s} · Focus Board`;
+        startPauseBtn.textContent = timerData.running ? 'Pausar' : (timerData.remaining === 0 ? 'Nuevo Pomodoro' : 'Iniciar');
+        timerState.textContent = timerData.remaining === 0 ? 'Pomodoro completado' : timerData.running ? 'En enfoque' : timerData.remaining < POMODORO_SECONDS ? 'En pausa' : 'Listo para concentrarte';
+      }
+
+      function startTimer(){
+        stopAlarm();
+        if (timerData.remaining === 0) { timerData.remaining = POMODORO_SECONDS; timerData.completionCounted = false; }
+        timerData.running = true;
+        timerData.endsAt = Date.now() + timerData.remaining*1000;
+        saveTimer(); clearInterval(interval); interval = setInterval(tick,250); updateTimerUI();
+      }
+
+      function pauseTimer(){
+        if (!timerData.running) return;
+        timerData.remaining = Math.max(0,Math.ceil((timerData.endsAt-Date.now())/1000));
+        timerData.running = false; timerData.endsAt = null;
+        clearInterval(interval); interval = null; saveTimer(); updateTimerUI();
+      }
+
+      function completePomodoro({withAlarm=true} = {}){
+        if (!timerData.completionCounted) { registerCompletedPomodoro(); timerData.completionCounted = true; }
+        timerData.remaining = 0; timerData.running = false; timerData.endsAt = null;
+        clearInterval(interval); interval = null; saveTimer(); updateTimerUI();
+        showToast(`Pomodoro completado · Hoy: ${counterData.completed}`);
+        if (withAlarm) playCompletionAlarm();
+      }
+
+      function tick(){
+        if (!timerData.running) return;
+        timerData.remaining = Math.max(0,Math.ceil((timerData.endsAt-Date.now())/1000));
+        if (timerData.remaining <= 0) { completePomodoro({withAlarm:true}); return; }
+        saveTimer(); updateTimerUI();
+      }
+
+      startPauseBtn.addEventListener('click', () => { unlockAudio(); timerData.running ? pauseTimer() : startTimer(); });
+      resetBtn.addEventListener('click', () => {
+        stopAlarm(); clearInterval(interval); interval = null;
+        timerData = {remaining:POMODORO_SECONDS,running:false,endsAt:null,completionCounted:false};
+        saveTimer(); updateTimerUI(); showToast('Reloj reiniciado a 25:00');
+      });
+      resetCountBtn.addEventListener('click', resetDailyCounter);
+
+      function showToast(message){
+        toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'),1800);
+      }
+
+      async function applySession(newSession){
+        session = newSession;
+        clearInterval(cloudPoll); cloudPoll = null;
+        migrationCard.classList.remove('show');
+
+        if (!session){
+          cloudReady = false;
+          loginForm.hidden = false;
+          accountControls.hidden = true;
+          setSyncState('local','Modo local','Inicia sesión para compartir tareas y contador entre dispositivos.');
+          tasks = loadTasks(); render();
+          return;
+        }
+
+        loginForm.hidden = true;
+        accountControls.hidden = false;
+        userEmail.textContent = session.user.email || 'Sesión activa';
+        localTasksBeforeCloud = loadTasks();
+        setSyncState('syncing','Conectando con tu nube…','Cargando tareas y contador.');
+        await fetchCloudTasks({allowMigration:true});
+        await syncCounterFromCloud();
+
+        cloudPoll = setInterval(() => {
+          if (!document.hidden && isCloudReady() && navigator.onLine) {
+            fetchCloudTasks({silent:true,allowMigration:false});
+            syncCounterFromCloud();
+          }
+        }, 12000);
+      }
+
+      loginForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!supabaseClient) { showToast('Supabase no está disponible'); return; }
+        const email = authEmail.value.trim();
+        if (!email) return;
+        loginBtn.disabled = true;
+        loginBtn.textContent = 'Enviando…';
+        const {error} = await supabaseClient.auth.signInWithOtp({
+          email,
+          options:{emailRedirectTo:AUTH_REDIRECT_URL, shouldCreateUser:true}
+        });
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Enviar enlace';
+        if (error){ setSyncState('error','No se pudo enviar el enlace',error.message); showToast('Error al enviar el enlace'); return; }
+        setSyncState('syncing','Revisa tu correo','Abre el enlace de acceso enviado por Supabase.');
+        showToast('Enlace de acceso enviado');
+      });
+
+      logoutBtn.addEventListener('click', async () => {
+        if (!supabaseClient) return;
+        await supabaseClient.auth.signOut();
+        showToast('Sesión cerrada');
+      });
+
+      syncNowBtn.addEventListener('click', async () => {
+        if (!session) return;
+        await fetchCloudTasks({allowMigration:false});
+        await syncCounterFromCloud();
+        showToast('Sincronización actualizada');
+      });
+
+      async function bootstrapSupabase(){
+        if (!window.supabase?.createClient){
+          setSyncState('error','Supabase no cargó','Puedes seguir usando Focus Board localmente.');
+          return;
+        }
+        supabaseClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+          auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+        });
+        const {data:{session:initialSession}} = await supabaseClient.auth.getSession();
+        await applySession(initialSession);
+        supabaseClient.auth.onAuthStateChange((_event,newSession) => {
+          setTimeout(() => applySession(newSession),0);
+        });
+      }
+
+      document.getElementById('dateLabel').textContent = new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIOS && !isStandalone && localStorage.getItem('focus-board-install-tip') !== 'hidden') installCard.classList.add('show');
+      installClose.addEventListener('click', () => { installCard.classList.remove('show'); localStorage.setItem('focus-board-install-tip','hidden'); });
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
+      }
+
+      window.addEventListener('online', () => { if (session) { fetchCloudTasks({silent:true,allowMigration:false}); syncCounterFromCloud(); } });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          ensureCurrentDay();
+          if (timerData.running) tick();
+          if (session && isCloudReady() && navigator.onLine) { fetchCloudTasks({silent:true,allowMigration:false}); syncCounterFromCloud(); }
+        }
+      });
+
+      render(); updateCounterUI();
+      if (completionPendingOnLoad) completePomodoro({withAlarm:false});
+      else if (timerData.running) interval = setInterval(tick,250);
+      updateTimerUI();
+      setInterval(ensureCurrentDay,60_000);
+      bootstrapSupabase();
+    })();
+  </script>
+</body>
+</html>
